@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hearth Stars">
 <title>Hearth Stars</title>
-<!-- HEARTH STARS (v18). Settings live in config.js (same folder). -->
+<!-- HEARTH STARS (v19). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -153,7 +153,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 <body>
 <div class="app">
   <div id="view" aria-live="polite"></div>
-  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v18</span></div>
+  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v19</span></div>
 </div>
 <nav class="nav" id="nav" aria-label="Main" hidden></nav>
 <div class="modal" id="modal" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
@@ -714,7 +714,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function newWeekCard(m){
     var next = upcomingMonday(), same = m.weekStart === next;
     var info = same ? 'This week (' + dayLabel(next, {month:'short', day:'numeric'}) + ') is already started. Tapping again clears every status and the Star log without archiving.'
-      : 'Starts the week of ' + dayLabel(next, {weekday:'short', month:'short', day:'numeric'}) + '. Saves this week’s totals and Star log to the History tab, clears the Star log, resets every job using its Due days, and updates the Monday date.';
+      : 'Starts the week of ' + dayLabel(next, {weekday:'short', month:'short', day:'numeric'}) + '. Saves this week’s totals, Star log and extra jobs to the History tab, clears the Star log and Extra Jobs, resets every job using its Due days, and updates the Monday date.';
     return '<div class="sec">New week</div><div class="nw"><p>' + esc(info) + '</p><button type="button" data-act="newweek"' + (resetting ? ' disabled' : '') + '>' + (resetting ? 'Working…' : (same ? 'Reset this week' : 'Start new week')) + '</button></div>';
   }
   function familyView(m){
@@ -949,10 +949,10 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var m = state.model; if (!m || resetting || state.role !== 'parent') return;
     var next = upcomingMonday(), same = m.weekStart === next, label = dayLabel(next, {weekday:'long', month:'long', day:'numeric'});
     var msg = same ? 'This week is already started. Clear every job status and the Star log again? (Nothing will be archived.)'
-      : 'Start the week of ' + label + '?\n\nThis will save this week’s totals and Star log to the History tab, clear the Star log, reset every job status, and set the new Monday date.';
+      : 'Start the week of ' + label + '?\n\nThis will save this week’s totals, Star log and extra jobs to the History tab, clear the Star log and Extra Jobs, reset every job status, and set the new Monday date.';
     var ok = await askConfirm(same ? 'Are you sure you want to reset the week?' : 'Are you sure you want to start the new week?',
       same ? '<p>This clears every job status and the Star log for the week of ' + esc(dayLabel(next, {month:'long', day:'numeric'})) + '.</p><ul><li>Nothing is saved to History (this week is already in progress).</li><li>This can’t be undone from the app.</li></ul>'
-           : '<p>New week: <b>' + esc(label) + '</b></p><ul><li>Saves this week’s totals and Star log to History</li><li>Clears the Star log</li><li>Resets every job status</li><li>Sets the new Monday date</li></ul>',
+           : '<p>New week: <b>' + esc(label) + '</b></p><ul><li>Saves this week’s totals, Star log and extra jobs to History</li><li>Clears the Star log and Extra Jobs tab</li><li>Resets every job status</li><li>Sets the new Monday date</li></ul>',
       same ? 'Yes, reset the week' : 'Yes, start new week');
     if (!ok) return;
     resetting = true; render();
@@ -964,6 +964,8 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
         step = 'saving to History';
         await addTableRows(token, 'WeekHistory', m.kids.map(function(k){ return [m.weekStart, k.name, k.start, k.main, k.other, k.bonus, k.now, k.pay]; }), 'Week totals could not be saved to History');
         await addTableRows(token, 'LogHistory', m.rawLog.map(function(x){ return [m.weekStart, x.kid, x.reason, x.date == null ? '' : x.date, x.stars == null ? '' : x.stars, x.note]; }), 'Star log could not be saved to History');
+        step = 'moving extra jobs to History';
+        await archiveExtras(token, m.weekStart, next);
         step = 'setting the new Monday';
         await patchRange(token, 'This Week', WEEK_CELL, [[next]]);
       }
@@ -992,6 +994,34 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       resetting = false; render();
       if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
       else toast('Stopped while ' + step + ': ' + ((e && e.message) || 'unknown error') + ' Tap the button again to finish.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
+    }
+  }
+  /* Copies last week's Extra Jobs rows to History › ExtraHistory, then clears them from the Extra Jobs tab (rows dated in the new week stay). */
+  async function archiveExtras(token, weekStart, next){
+    var xr = (state.data && state.data.extra) || [], ref = state.data && state.data.extraRef;
+    if (xr.length < 2 || !ref) return;
+    var h = xr[0], move = [], drop = [];
+    function v(r, n){ var i = colIndex(h, n); return i < 0 ? '' : r[i]; }
+    xr.slice(1).forEach(function(r, i){
+      var kid = txt(v(r,'Kid')), job = txt(v(r,'Job')), dt = num(v(r,'Date'));
+      if (!kid && !job){ drop.push(i); return; }
+      if (dt != null && dt >= next) return;
+      var so = num(v(r,'Stars offered')), ea = num(v(r,'Earned'));
+      move.push([weekStart, kid, job, dt == null ? '' : dt, txt(v(r,'Created by')), txt(v(r,'Status')), so == null ? '' : so, ea == null ? '' : ea, txt(v(r,'Parent note'))]);
+      drop.push(i);
+    });
+    if (move.length) await addTableRows(token, 'ExtraHistory', move, 'Extra jobs could not be saved to History');
+    if (!drop.length) return;
+    var keepOne = drop.length === xr.length - 1;
+    drop.sort(function(a, b){ return b - a; });
+    for (var di = 0; di < drop.length; di++){
+      if (keepOne && drop[di] === 0) break;
+      await api(wbPath() + "/tables('ExtraJobs')/rows/itemAt(index=" + drop[di] + ")", token, {method:'DELETE', what:'Old extra jobs could not be cleared', hint:'Clear the old rows on the Extra Jobs tab by hand.'});
+    }
+    if (keepOne){
+      var p = ref.split(':'), s0 = parseRef(p[0]), e0 = parseRef(p[1] || p[0]);
+      var blank = h.map(function(name){ var n = txt(name).toLowerCase(); return n === 'stars offered' ? '=Setup!$F$25' : n === 'earned' ? EXTRA_FORMULA : ''; });
+      await patchRange(token, 'Extra Jobs', colName(s0.c) + (s0.r + 1) + ':' + colName(e0.c) + (s0.r + 1), [blank], 'Old extra jobs could not be cleared');
     }
   }
   function askConfirm(title, bodyHtml, yesText){
