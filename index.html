@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hearth Stars">
 <title>Hearth Stars</title>
-<!-- HEARTH STARS (v17). Settings live in config.js (same folder). -->
+<!-- HEARTH STARS (v18). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -137,6 +137,15 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 @media (prefers-color-scheme: dark){.dlg .yes{background:#8AB4FF;color:#0B1424;border-color:#8AB4FF}}
 @media (forced-colors: active){.dlg{border:1px solid CanvasText}}
 @media (forced-colors: active){.list,.bdg,.rv,.kpi,.tablewrap,.alert,.toast,.gate,.tot div,.nw{border:1px solid CanvasText}.cb{border-color:CanvasText}}
+.banner{margin:12px 12px 0;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:var(--halfbg);color:var(--ink);border:2px solid var(--gold);box-shadow:var(--shadow)}
+.banner .bi{font-size:26px;line-height:1}.banner .bt{flex:1;min-width:0}.banner b{display:block;font-size:15.5px}.banner small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.banner button{border:0;border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;background:var(--navbg);color:#fff;white-space:nowrap}
+.askbtn{display:block;margin:10px 12px 0;width:calc(100% - 24px);border:2px dashed var(--line2);background:var(--surface);color:var(--ink);border-radius:16px;padding:12px;font-weight:800;font-size:14px}
+.askbtn[disabled]{opacity:.55;cursor:default}
+.askhint{margin:6px 18px 0;font-size:12px;color:var(--muted)}
+.fld{display:block;margin:10px 0 0;font-size:13px;font-weight:700}
+.fld textarea,.fld input,.fld select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-weight:500}
+.rvb.two{grid-template-columns:repeat(2,1fr)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 <script src="config.js"></script>
@@ -144,7 +153,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 <body>
 <div class="app">
   <div id="view" aria-live="polite"></div>
-  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v17</span></div>
+  <div class="status" role="status"><span id="status">Starting…</span><button type="button" id="refreshBtn" hidden>Refresh</button><button type="button" id="signOutBtn" hidden>Sign out</button><span>· v18</span></div>
 </div>
 <nav class="nav" id="nav" aria-label="Main" hidden></nav>
 <div class="modal" id="modal" hidden><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgBody">
@@ -156,7 +165,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   <a id="toastLink" href="#" target="_blank" rel="noopener" hidden></a>
   <button type="button" id="toastClose" aria-label="Close message">✕</button>
 </div>
-
 <script>
 (function(){
   'use strict';
@@ -183,7 +191,8 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   var money = new Intl.NumberFormat(LOCALE,{style:'currency',currency:'USD'});
   var state = {data:null, model:null, role:null, me:null, tab:'me', viewKid:null};
   var busy = false, resetting = false, folder = null, wbItem = null, wbCache = null, sending = {}, overrides = {}, lastSig = '';
-
+  var extraOv = {}, reqCache = {}, reqFiles = [];
+  var EXTRA_FORMULA = '=IF([@Status]="Done",[@[Stars offered]],IF([@Status]="Half-done",ROUNDDOWN([@[Stars offered]]/2,0),0))';
   function txt(v){ return v == null ? '' : String(v).trim(); }
   function num(v){ var x = Number(v); return (v === '' || v == null || !Number.isFinite(x)) ? null : x; }
   function isErr(v){ return /^#/.test(txt(v)); }
@@ -206,7 +215,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function setStatus(t){ $('status').textContent = t; }
   /* Sunday = get ready for tomorrow's week; any other day = this week's Monday. */
   function upcomingMonday(){ var dow = new Date().getDay(), t = todaySerial(); return dow === 0 ? t + 1 : t - (dow - 1); }
-
   function starSvg(fill, sz, stroke){ return '<svg aria-hidden="true" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24"><path fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="1.8"' : '') + ' stroke-linejoin="round" d="M12 2.5l2.8 6.2 6.7.6-5.1 4.4 1.5 6.6L12 16.9l-5.9 3.4 1.5-6.6-5.1-4.4 6.7-.6z"/></svg>'; }
   function navSvg(inner){ return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'; }
   var I = {
@@ -222,7 +230,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     search:navSvg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>'),
     star:navSvg('<path d="M12 2.8l2.75 5.9 6.45.7-4.8 4.35 1.35 6.35L12 16.85 6.25 20.1l1.35-6.35L2.8 9.4l6.45-.7z"/>')
   };
-
   function b64url(bytes){ var s = ''; bytes = new Uint8Array(bytes); for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
   function randomStr(n){ var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
   async function signIn(silent){
@@ -268,7 +275,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var t = loadTokens(); if (!t || !t.id) return '';
     try { var p = JSON.parse(decodeURIComponent(escape(atob(t.id.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))); return p.preferred_username || p.email || p.name || ''; } catch(e){ return ''; }
   }
-
   function shareId(url){ return 'u!' + btoa(unescape(encodeURIComponent(url.trim()))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-'); }
   async function api(url, token, opts){
     opts = opts || {};
@@ -278,7 +284,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (!r.ok){ var who = signedInAs(); var e = new Error((opts.what || 'The workbook could not be opened') + ' (' + r.status + ')' + (who ? ' for ' + who : '') + '. ' + (opts.hint || 'Make sure the workbook is shared with this exact account, then tap Refresh.')); e.status = r.status; throw e; }
     return r.status === 204 ? null : r.json();
   }
-
   async function unzip(buf){
     var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1;
     for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
@@ -333,7 +338,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     }
     return {range:range, tableRef:tableRef};
   }
-
   function checkinsEnabled(){ return !/PASTE-/.test(CONFIG.CHECKIN_FOLDER_URL || 'PASTE-'); }
   async function getFolder(token){
     if (folder) return folder;
@@ -343,10 +347,12 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     return (folder = {driveId:driveId, id:item.id});
   }
   async function listCheckins(token){
-    var f = await getFolder(token), out = {}, url = '/drives/' + f.driveId + '/items/' + f.id + '/children?$top=200&$select=name,createdDateTime', pages = 0;
+    var f = await getFolder(token), out = {}, reqs = [], url = '/drives/' + f.driveId + '/items/' + f.id + '/children?$top=200&$select=id,name,createdDateTime', pages = 0;
     while (url && pages < 10){
       var j = await api(url, token, {what:'Check-ins could not be loaded', hint:'Check that the check-in folder is still shared with this account.'});
       (j.value || []).forEach(function(it){
+        var xr = /^xreq__(\d{4}-\d{2}-\d{2})__([a-z0-9-]+)__(\d+)\.json$/i.exec(it.name || '');
+        if (xr){ reqs.push({id:it.id, serial:isoToSerial(xr[1]), at:it.createdDateTime || ''}); return; }
         var m = /^(\d{4}-\d{2}-\d{2})__([a-z0-9-]+)__([a-z0-9-]+)\.json$/i.exec(it.name || ''); if (!m) return;
         var serial = isoToSerial(m[1]); if (serial == null) return;
         var key = serial + '|' + m[2].toLowerCase() + '|' + m[3].toLowerCase();
@@ -354,7 +360,33 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       });
       url = j['@odata.nextLink'] || null; pages++;
     }
+    for (var qi = 0; qi < reqs.length; qi++){
+      var q = reqs[qi];
+      if (!(q.id in reqCache)){
+        try {
+          var meta = await api('/drives/' + f.driveId + '/items/' + q.id, token, {what:'An extra-job request could not be read'});
+          var dl = meta && meta['@microsoft.graph.downloadUrl'], rr = dl ? await fetch(dl, {cache:'no-store'}) : null;
+          reqCache[q.id] = rr && rr.ok ? await rr.json() : null;
+        } catch(e){ if (e && e.message === 'AUTH') throw e; reqCache[q.id] = null; }
+      }
+      var c = reqCache[q.id]; q.kid = c && c.kid ? txt(c.kid) : ''; q.job = c && c.job ? txt(c.job) : '';
+    }
+    reqFiles = reqs.filter(function(q){ return q.kid && q.job; });
     return out;
+  }
+  async function sendRequest(kid, job){
+    var token = await getToken(); if (!token) throw new Error('AUTH');
+    var f = await getFolder(token), serial = todaySerial(), name = 'xreq__' + serialToIso(serial) + '__' + slug(kid) + '__' + Date.now() + '.json';
+    var body = JSON.stringify({kid:kid, job:job, date:serialToIso(serial), requestedBy:signedInAs(), requestedAt:new Date().toISOString()}, null, 2);
+    var it = await api('/drives/' + f.driveId + '/items/' + f.id + ':/' + encodeURIComponent(name) + ':/content', token, {method:'PUT', headers:{'Content-Type':'application/json'}, body:body, what:'The request could not be sent', hint:'Make sure the check-in folder is shared (Can edit) with this account.'});
+    if (it && it.id) reqCache[it.id] = {kid:kid, job:job};
+    return {id:it && it.id ? it.id : 'tmp' + Date.now(), serial:serial, at:new Date().toISOString(), kid:kid, job:job};
+  }
+  async function deleteRequest(id){
+    var token = await getToken(); if (!token) throw new Error('AUTH');
+    var f = await getFolder(token);
+    await api('/drives/' + f.driveId + '/items/' + id, token, {method:'DELETE', what:'The request could not be cleared', hint:'Check that the check-in folder is still shared (Can edit) with this account.'});
+    delete reqCache[id];
   }
   async function sendCheckin(kid, job, serial){
     var token = await getToken(); if (!token) throw new Error('AUTH');
@@ -362,17 +394,22 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var body = JSON.stringify({kid:kid, job:job, date:serialToIso(serial), checkedInBy:signedInAs(), checkedInAt:new Date().toISOString()}, null, 2);
     await api('/drives/' + f.driveId + '/items/' + f.id + ':/' + encodeURIComponent(name) + ':/content', token, {method:'PUT', headers:{'Content-Type':'application/json'}, body:body, what:'The check-in could not be sent', hint:'Make sure the check-in folder is shared (Can edit) with this account.'});
   }
-
   var lastNotifyUrl = '';
   function barkKey(){ var k = txt(CONFIG.BARK_KEY).replace(/^https?:\/\/api\.day\.app\//i, '').replace(/\/.*$/, ''); return /PASTE-/.test(k) ? '' : k; }
-  function publishUrl(kid, job, serial){
+  function publishUrlFor(kid, job, serial){
     var bk = barkKey(); if (!bk) return '';
     var msg = kid + ' finished: ' + job + ' (' + dayLabel(serial) + '). Ready for you to check!';
     return 'https://api.day.app/' + encodeURIComponent(bk) + '/' + encodeURIComponent('Hearth Stars check-in') + '/' + encodeURIComponent(msg) +
       '?group=HearthStars&url=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
   }
-  async function notifyParent(kid, job, serial){
+  function barkUrl(title, msg){
+    var bk = barkKey(); if (!bk) return '';
+    return 'https://api.day.app/' + encodeURIComponent(bk) + '/' + encodeURIComponent(title) + '/' + encodeURIComponent(msg) +
+      '?group=HearthStars&url=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
+  }
+  async function notifyParent(kid, job, serial, custom){
     if (!barkKey()) return 'off';
+    var publishUrl = function(){ return custom ? barkUrl(custom.title, custom.msg) : publishUrlFor(kid, job, serial); };
     try { var r = await fetch(publishUrl(kid, job, serial), {method:'GET', cache:'no-store'}); if (r.ok){ lastNotifyUrl = ''; return 'sent'; } } catch(e){}
     var f = document.createElement('iframe');
     f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.title = 'Notification sender';
@@ -383,7 +420,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     await new Promise(function(res){ setTimeout(res, 1200); });
     return 'unconfirmed';
   }
-
   /* ---------- Writing to the workbook (parents) ---------- */
   function wbPath(){ return '/drives/' + wbItem.driveId + '/items/' + wbItem.id + '/workbook'; }
   async function patchRange(token, sheet, addr, values, what){
@@ -395,12 +431,17 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     await api(wbPath() + "/tables('" + table + "')/rows/add", token,
       {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:rows}), what:what, hint:'Check that the History tab and its tables still exist.'});
   }
+  async function addExtraRow(row){
+    var token = await getToken(); if (!token) throw new Error('AUTH');
+    if (!wbItem) throw new Error('The workbook is not loaded yet.');
+    await api(wbPath() + "/tables('ExtraJobs')/rows/add", token,
+      {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:[row]}), what:'The extra job could not be added', hint:'Check that the Extra Jobs tab and its table still exist.'});
+  }
   async function writeStatus(job, dayIdx, value){
     var token = await getToken(); if (!token) throw new Error('AUTH');
     if (!wbItem) throw new Error('The workbook is not loaded yet.');
     await patchRange(token, 'This Week', DAY_COLS[dayIdx] + (FIRST_JOB_ROW + job.row), [[value]]);
   }
-
   async function fetchData(){
     var token = await getToken(); if (!token) return null;
     var item = await api('/shares/' + shareId(CONFIG.SHARE_URL) + '/driveItem', token, {headers:REDEEM});
@@ -411,7 +452,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       var url = item['@microsoft.graph.downloadUrl']; if (!url) throw new Error('OneDrive did not provide a download link for the workbook.');
       var r = await fetch(url, {cache:'no-store'}); if (!r.ok) throw new Error('The workbook download failed (' + r.status + ').');
       var wb = await loadWorkbook(await unzip(await r.arrayBuffer()));
-      var logRef = (await wb.tableRef('StarLog')) || 'B45:F200';
+      var logRef = (await wb.tableRef('StarLog')) || 'B45:F200', exRef = await wb.tableRef('ExtraJobs');
       var tw = await wb.range('This Week','B1:K200'), su = await wb.range('Setup','B1:I80');
       function findRow(rows, test){ for (var i = 0; i < rows.length; i++) if (test(rows[i])) return i; return -1; }
       function block(rows, hdr, width){ var out = [rows[hdr].slice(0, width)]; for (var i = hdr + 1; i < rows.length && txt(rows[i][0]) !== ''; i++) out.push(rows[i].slice(0, width)); return out; }
@@ -425,14 +466,14 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       wbCache = {version:version, saved:item.lastModifiedDateTime ? new Date(item.lastModifiedDateTime) : null,
         summary:block(tw, sH, 8), jobs:block(tw, jH, 10), week:[[tw[wR][2]]],
         setup:block(su, kH, 8),
-        rules:[[rule(/main job deduction.*missed/i)],[rule(/bonus cap/i)],[rule(/main job deduction.*half/i)],[rule(/shared job name/i)],[rule(/shared job deduction/i)]],
+        rules:[[rule(/main job deduction.*missed/i)],[rule(/bonus cap/i)],[rule(/main job deduction.*half/i)],[rule(/shared job name/i)],[rule(/shared job deduction/i)],[rule(/^extra household job/i)]],
+        extra:exRef ? await wb.range('Extra Jobs', exRef) : null, extraRef:exRef || '',
         log:await wb.range('This Week', logRef)};
     }
     var checkins = null, checkinError = '';
     if (checkinsEnabled()){ try { checkins = await listCheckins(token); } catch(e){ if (e.message === 'AUTH') throw e; checkinError = e.message; } }
-    return Object.assign({}, wbCache, {checkins:checkins, checkinError:checkinError});
+    return Object.assign({}, wbCache, {checkins:checkins, checkinError:checkinError, requests:checkins ? reqFiles.slice() : []});
   }
-
   function levelFor(k){
     if (k.now == null || !k.start) return null;
     if (k.now < 0) return {name:'Spark', icon:'💫', msg:'Fresh start Monday. You’ve got this.'};
@@ -491,6 +532,30 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (weekStart != null) jobs.forEach(function(j){ for (var di = 0; di < 7; di++){ var v = (j.st[di] || '').toLowerCase();
       if (v === 'half-done' || v === 'missed'){ var shd = sharedName && j.job.toLowerCase() === sharedName;
         log.push({kid:j.kid, reason:(shd ? 'Shared job ' : 'Main job ') + (v === 'missed' ? 'missed' : 'half-done'), date:weekStart + di, stars:(shd ? sharedPenalty : v === 'missed' ? missPenalty : halfPenalty), note:j.job, idx:1000 + j.row * 10 + di, src:'job'}); } } });
+    var extraStars = d.rules && d.rules[5] ? num(d.rules[5][0]) : null; if (extraStars == null) extraStars = 3;
+    var extra = [], xraw = d.extra || [], xs = d.extraRef ? parseRef(d.extraRef.split(':')[0]) : null;
+    if (xraw.length > 1 && xs){
+      var xh = xraw[0], xK = colIndex(xh,'Kid'), xJ = colIndex(xh,'Job'), xD = colIndex(xh,'Date'), xB = colIndex(xh,'Created by'), xS = colIndex(xh,'Status'), xO = colIndex(xh,'Stars offered'), xE = colIndex(xh,'Earned'), xN = colIndex(xh,'Parent note');
+      xraw.slice(1).forEach(function(r, i){
+        var kid = txt(r[xK]), job = txt(r[xJ]); if (!kid || !job || xS < 0) return;
+        var date = num(r[xD]); if (weekStart != null && date != null && (date < weekStart || date > weekStart + 6)) return;
+        var sheetRow = xs.r + 1 + i, key = 'x' + sheetRow;
+        var x = {kid:kid, job:job, date:date, by:txt(r[xB]), st:txt(r[xS]), stars:num(r[xO]), earned:num(r[xE]), note:xN >= 0 ? txt(r[xN]) : '', key:key, statusAddr:colName(xs.c + xS) + sheetRow, idx:i};
+        var ov = extraOv[key];
+        if (ov){ if (savedAt > ov.at + 1000 || Date.now() - ov.at > 10 * 60000 || x.st === ov.value) delete extraOv[key]; else { x.st = ov.value; if (/^(done|half-done|missed)$/i.test(ov.value)) x.earned = /^done$/i.test(ov.value) ? x.stars : /^half/i.test(ov.value) ? Math.floor((x.stars || 0) / 2) : 0; } }
+        x.serial = date != null ? date : todaySerial();
+        x.ckey = checkinKey(x.serial, kid, 'Extra: ' + job);
+        x.checkedIn = !!(d.checkins && d.checkins[x.ckey] !== undefined); x.at = x.checkedIn ? d.checkins[x.ckey] : '';
+        var ls = x.st.toLowerCase();
+        x.open = ls === 'approved' || ls === 'assigned' || ls === 'waiting';
+        x.waiting = x.open && (x.checkedIn || ls === 'waiting');
+        extra.push(x);
+        if (x.earned && x.date != null) log.push({kid:kid, reason:'Extra job', date:x.date, stars:x.earned, note:job, idx:2000 + i, src:'extra'});
+      });
+    }
+    var kidNames = kids.map(function(k){ return k.name; });
+    var requests = (d.requests || []).map(function(q){ var hit = kidNames.filter(function(n){ return n.toLowerCase() === q.kid.toLowerCase(); })[0]; return hit ? Object.assign({}, q, {kid:hit}) : null; }).filter(Boolean)
+      .sort(function(a, b){ return a.at < b.at ? -1 : 1; });
     log.sort(function(a, b){ return (b.date - a.date) || (b.idx - a.idx); });
     kids.forEach(function(k){
       k.color = PALETTE[k.idx % PALETTE.length];
@@ -498,7 +563,9 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       k.level = levelFor(k);
       k.streak = streakFor(k.jobs, ti);
       k.log = log.filter(function(x){ return x.kid === k.name; });
-      k.rawBonus = k.log.filter(function(x){ return x.src === 'log' && x.stars > 0; }).reduce(function(a, x){ return a + x.stars; }, 0);
+      k.extra = extra.filter(function(x){ return x.kid === k.name; });
+      k.requests = requests.filter(function(q){ return q.kid === k.name; });
+      k.rawBonus = k.log.filter(function(x){ return (x.src === 'log' || x.src === 'extra') && x.stars > 0; }).reduce(function(a, x){ return a + x.stars; }, 0);
     });
     var pending = [], blanks = [];
     if (weekStart != null){
@@ -511,22 +578,20 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
         }
       });
     }
-    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:log, rawLog:rawLog, bonusCap:bonusCap, checkins:d.checkins, checkinError:d.checkinError, pending:pending, blanks:blanks};
+    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:log, rawLog:rawLog, bonusCap:bonusCap, checkins:d.checkins, checkinError:d.checkinError, pending:pending, blanks:blanks, extra:extra, extraPending:extra.filter(function(x){ return x.waiting; }), requests:requests, extraStars:extraStars};
   }
-
   function kidStyle(k){ var c = k.color; return '--kl:' + c.l + ';--kdl:' + c.dl + ';--kld:' + c.d + ';--kdd:' + c.dd + ';--ksl:' + c.sl + ';--ksd:' + c.sd + ';--ktl:' + c.tl + ';--ktd:' + c.td + ';--kh1l:' + c.h1l + ';--kh2l:' + c.h2l + ';--kh1d:' + c.h1d + ';--kh2d:' + c.h2d; }
   function kidByName(n){ return (state.model ? state.model.kids : []).filter(function(k){ return k.name === n; })[0] || null; }
   function canCheckFor(kidName){ return state.role === 'kid' && state.me === kidName; }
   function brandRow(right){ return '<div class="tr"><div class="brand">' + starSvg('#FFD36E', 14) + ' HEARTH STARS</div><div class="date">' + esc(right) + '</div></div>'; }
   function todayText(){ return dayLabel(todaySerial(), {weekday:'short', month:'short', day:'numeric'}); }
-
   function jobRow(m, k, j){
     var di = m.todayIdx, v = j.st[di] || '', lv = v.toLowerCase(), serial = m.weekStart + di, key = checkinKey(serial, k.name, j.job);
     var sub = '', box = '', right = '', act = false;
     if (lv === 'done'){ box = '<span class="cb done">' + I.check + '</span>'; right = '<span class="tag ok">Done</span>'; sub = 'Nice work!'; }
     else if (lv === 'half-done'){ box = '<span class="cb half">' + I.half + '</span>'; right = '<span class="tag half">Half-done</span>'; sub = 'Reviewed by Mom or Dad'; }
     else if (lv === 'missed'){ box = '<span class="cb miss">' + I.x + '</span>'; right = '<span class="tag miss">Missed</span>'; sub = 'Reviewed by Mom or Dad'; }
-    else if (lv === 'not due'){ box = '<span class="cb nd"></span>'; right = '<span class="tag nd">Not due</span>'; sub = 'Not due today'; }
+    else if (lv === 'not due'){ box = '<span class="cb nd"></span>'; right = '<span class="tag nd">Not due</span>'; sub = 'Nothing to do today'; }
     else if (v !== ''){ box = '<span class="cb todo"></span>'; right = '<span class="tag todo">' + esc(v) + '</span>'; }
     else if (m.checkins && m.checkins[key] !== undefined){ box = '<span class="cb wait">' + I.glass + '</span>'; right = '<span class="tag w">Sent</span>'; sub = 'Waiting for Mom or Dad to review'; }
     else if (sending[key]){ box = '<span class="cb wait">' + I.glass + '</span>'; right = '<span class="tag w">Sending…</span>'; sub = 'Sending to Mom or Dad'; }
@@ -535,6 +600,50 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var inner = box + '<span class="it"><b>' + esc(j.job) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + right;
     if (act) return '<button type="button" class="item act" data-act="checkin" data-kid="' + esc(k.name) + '" data-job="' + esc(j.job) + '" data-serial="' + serial + '" aria-label="' + esc(j.job) + ': mark as done and tell Mom or Dad">' + inner + '</button>';
     return '<div class="item' + (lv === 'not due' ? ' ndrow' : '') + '">' + inner + '</div>';
+  }
+  function seenList(){ try { return JSON.parse(localStorage.getItem('hs.seenExtra') || '[]'); } catch(e){ return []; } }
+  function seenId(x){ return x.kid + '|' + x.job + '|' + x.date; }
+  function newJobs(m, k){ var seen = seenList(); return k.extra.filter(function(x){ return /^parent/i.test(x.by) && x.st.toLowerCase() === 'assigned' && !x.checkedIn && seen.indexOf(seenId(x)) < 0; }); }
+  function newJobBanner(m, k){
+    if (!canCheckFor(k.name)) return '';
+    var nj = newJobs(m, k); if (!nj.length) return '';
+    var first = nj[0], more = nj.length > 1 ? ' + ' + (nj.length - 1) + ' more' : '';
+    return '<div class="banner" role="status"><span class="bi" aria-hidden="true">🎉</span><span class="bt"><b>New job from Mom &amp; Dad!</b><small>' + esc(first.job) + (first.stars != null ? ' · ' + signed(first.stars) + ' stars' : '') + esc(more) + '</small></span><button type="button" data-act="xseen">See it</button></div>';
+  }
+  function readyForExtra(m, k){
+    if (m.todayIdx == null) return false;
+    return k.jobs.every(function(j){ var v = j.st[m.todayIdx] || ''; if (v !== '') return true; var key = checkinKey(m.weekStart + m.todayIdx, k.name, j.job); return (m.checkins && m.checkins[key] !== undefined) || !!sending[key]; });
+  }
+  function extraRow(m, k, x){
+    var lv = x.st.toLowerCase(), box = '', right = '', act = false;
+    var who = /^parent/i.test(x.by) ? 'From Mom & Dad' : (state.role === 'parent' ? k.name + ' asked' : 'You asked');
+    var sub = who + (x.stars != null ? ' · ' + signed(x.stars) + ' stars' : '') + (x.note ? ' · ' + x.note : '');
+    if (lv === 'done'){ box = '<span class="cb done">' + I.check + '</span>'; right = '<span class="tag ok">Done ' + (x.earned ? signed(x.earned) : '') + '</span>'; }
+    else if (lv === 'half-done'){ box = '<span class="cb half">' + I.half + '</span>'; right = '<span class="tag half">Half-done ' + (x.earned ? signed(x.earned) : '') + '</span>'; }
+    else if (lv === 'missed'){ box = '<span class="cb miss">' + I.x + '</span>'; right = '<span class="tag miss">Not done</span>'; }
+    else if (lv === 'declined'){ box = '<span class="cb nd"></span>'; right = '<span class="tag nd">Not this time</span>'; }
+    else if (x.waiting){ box = '<span class="cb wait">' + I.glass + '</span>'; right = '<span class="tag w">Sent</span>'; sub = 'Waiting for Mom or Dad to check it'; }
+    else if (sending[x.ckey]){ box = '<span class="cb wait">' + I.glass + '</span>'; right = '<span class="tag w">Sending…</span>'; }
+    else if (x.open && canCheckFor(k.name) && m.checkins){ act = true; box = '<span class="cb go"></span>'; right = '<span class="cta">I’m done!</span>'; }
+    else { box = '<span class="cb todo"></span>'; right = '<span class="tag todo">' + (lv === 'requested' ? 'Asked' : 'To do') + '</span>'; }
+    var inner = box + '<span class="it"><b>' + esc(x.job) + '</b><small>' + esc(sub) + '</small></span>' + right;
+    if (act) return '<button type="button" class="item act" data-act="xcheckin" data-key="' + esc(x.key) + '" aria-label="' + esc(x.job) + ': mark as done and tell Mom or Dad">' + inner + '</button>';
+    return '<div class="item">' + inner + '</div>';
+  }
+  function requestRow(q, forParent){
+    return '<div class="item"><span class="cb wait">' + I.glass + '</span><span class="it"><b>' + esc(q.job) + '</b><small>' + (forParent ? 'Asked · approve it in the Review tab' : 'Asked · waiting for Mom or Dad to say yes') + '</small></span><span class="tag w">Asked</span></div>';
+  }
+  function extraSection(m, k, forParent){
+    var rows = k.requests.map(function(q){ return requestRow(q, forParent); }).join('') + k.extra.map(function(x){ return extraRow(m, k, x); }).join('');
+    var mine = canCheckFor(k.name), ask = '';
+    if (mine && m.checkins){
+      ask = readyForExtra(m, k) ? '<button type="button" class="askbtn" data-act="xask">＋ Ask to do an extra job</button>'
+        : '<button type="button" class="askbtn" disabled>＋ Ask to do an extra job</button><p class="askhint">Finish today’s jobs first (tap I’m done! on each one), then you can ask for an extra job.</p>';
+    } else if (forParent && state.role === 'parent'){
+      ask = '<button type="button" class="askbtn" data-act="xassign" data-kid="' + esc(k.name) + '">＋ Assign an extra job to ' + esc(k.name) + '</button>';
+    }
+    if (!rows && !ask) return '';
+    return '<div class="sec" id="xjobs">Extra jobs<span>' + (mine ? 'Earn bonus stars' : '') + '</span></div>' + (rows ? '<div class="list">' + rows + '</div>' : '') + ask;
   }
   function weekDots(m, k){
     var names = ['M','T','W','T','F','S','S'], out = '';
@@ -574,14 +683,14 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var cheer = lv ? '<p class="cheer">' + lv.icon + ' ' + esc(lv.msg) + '</p>' : '';
     var jobsHtml = m.todayIdx == null ? '<div class="empty">Today is outside the tracked week.</div>' : !k.jobs.length ? '<div class="empty">No main jobs listed.</div>' : k.jobs.slice().sort(function(a, b){ var na = (a.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0, nb = (b.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0; return (na - nb) || (a.row - b.row); }).map(function(j){ return jobRow(m, k, j); }).join('');
     var hint = canCheckFor(k.name) ? 'Tap a job when you’re done' : forParent ? 'Read-only for parents' : '';
-    return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + badges + cheer +
-      '<div class="sec">Today’s jobs<span>' + esc(hint) + '</span></div><div class="list">' + jobsHtml + '</div>' +
+    return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + (forParent ? '' : newJobBanner(m, k)) + badges + cheer +
+      '<div class="sec">Today’s jobs<span>' + esc(hint) + '</span></div><div class="list">' + jobsHtml + '</div>' + extraSection(m, k, forParent) +
       '<div class="sec">This week</div>' + weekDots(m, k) + '</div>';
   }
   function logList(items, showKid){
     if (!items.length) return '<div class="list"><div class="empty">Nothing added or taken away this week yet.</div></div>';
     return '<div class="list">' + items.slice(0, 60).map(function(x){
-      var srcTag = '<span class="src">' + (x.src === 'job' ? (/^shared/i.test(x.reason) ? 'Shared job' : 'Main job') : x.stars > 0 ? 'Bonus' : 'Deduction') + '</span>';
+      var srcTag = '<span class="src">' + (x.src === 'job' ? (/^shared/i.test(x.reason) ? 'Shared job' : 'Main job') : x.src === 'extra' ? 'Extra job' : x.stars > 0 ? 'Bonus' : 'Deduction') + '</span>';
       return '<div class="logi"><span class="delta ' + (x.stars > 0 ? 'pos' : 'neg') + '">' + (x.stars == null ? '–' : signed(x.stars)) + '</span><span><b>' + (showKid ? esc(x.kid) + ' · ' : '') + esc(x.reason) + '</b><small>' + srcTag + esc(dayLabel(x.date)) + (x.note ? ' · ' + esc(x.note) : '') + '</small></span></div>'; }).join('') + '</div>';
   }
   function totals(main, other, bonus){
@@ -623,7 +732,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (m.checkinError) alerts.push({c:'bad', t:m.checkinError});
     return parentHeader('Family', 'Week of ' + dayLabel(m.weekStart, {month:'long', day:'numeric'})) +
       '<div class="sec">Everyone’s stars<span>Tap a kid to open their week</span></div><div class="stories">' + rings + '</div>' +
-      '<div class="sec">Payouts</div><div class="kpis"><div class="kpi"><small>Payout this week</small><b>' + money.format(total) + '</b></div><div class="kpi"><small>Full allowance</small><b>' + (full ? money.format(full) : '–') + '</b></div><div class="kpi"><small>To review</small><b>' + m.pending.length + '</b></div></div>' +
+      '<div class="sec">Payouts</div><div class="kpis"><div class="kpi"><small>Payout this week</small><b>' + money.format(total) + '</b></div><div class="kpi"><small>Full allowance</small><b>' + (full ? money.format(full) : '–') + '</b></div><div class="kpi"><small>To review</small><b>' + (m.pending.length + m.extraPending.length + m.requests.length) + '</b></div></div>' +
       '<div class="sec"></div><div class="tablewrap" tabindex="0" role="region" aria-labelledby="payCap"><table><caption id="payCap">Week summary</caption><thead><tr><th scope="col">Kid</th><th scope="col">Start</th><th scope="col">Main jobs</th><th scope="col">Other</th><th scope="col">Bonus</th><th scope="col">Now</th><th scope="col">Payout</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td>Total</td><td colspan="5"></td><td>' + money.format(total) + '</td></tr></tfoot></table></div>' +
       alerts.map(function(a){ return '<div class="alert ' + a.c + '">' + esc(a.t) + '</div>'; }).join('') + newWeekCard(m);
   }
@@ -635,17 +744,36 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       ['Done','Half-done','Missed'].map(function(v){ var cls = v === 'Done' ? 'b-done' : v === 'Half-done' ? 'b-half' : 'b-miss';
         return '<button type="button" class="' + cls + '" data-act="review" data-row="' + it.job.row + '" data-day="' + it.day + '" data-value="' + v + '"' + (busyNow ? ' disabled' : '') + '>' + v + '</button>'; }).join('') + '</div></div>';
   }
+  function reqCard(m, q){
+    var k = kidByName(q.kid), busyNow = sending['rq' + q.id], at = q.at ? new Date(q.at) : null;
+    var when = at && Number.isFinite(at.getTime()) ? 'Asked ' + new Intl.DateTimeFormat(LOCALE,{weekday:'short', hour:'numeric', minute:'2-digit'}).format(at) : 'Asked';
+    return '<div class="rv kid" style="' + (k ? kidStyle(k) : '') + '"><div class="rvh"><div class="mav" aria-hidden="true">' + esc(q.kid.charAt(0)) + '</div><div class="it"><b>' + esc(q.kid) + ' · ' + esc(q.job) + '</b><small>' + esc(when) + ' · worth ' + signed(m.extraStars) + ' stars</small></div><span class="tag w">Extra job</span></div>' +
+      '<div class="rvb two" role="group" aria-label="Approve or decline ' + esc(q.kid + ' ' + q.job) + '">' +
+      '<button type="button" class="b-done" data-act="xapprove" data-id="' + esc(q.id) + '"' + (busyNow ? ' disabled' : '') + '>Approve</button>' +
+      '<button type="button" class="b-miss" data-act="xdecline" data-id="' + esc(q.id) + '"' + (busyNow ? ' disabled' : '') + '>Not this time</button></div></div>';
+  }
+  function xReviewCard(m, x){
+    var k = kidByName(x.kid), busyNow = sending['xr' + x.key], at = x.at ? new Date(x.at) : null;
+    var when = at && Number.isFinite(at.getTime()) ? ' · checked in ' + new Intl.DateTimeFormat(LOCALE,{hour:'numeric', minute:'2-digit'}).format(at) : '';
+    return '<div class="rv kid" style="' + (k ? kidStyle(k) : '') + '"><div class="rvh"><div class="mav" aria-hidden="true">' + esc(x.kid.charAt(0)) + '</div><div class="it"><b>' + esc(x.kid) + ' · ' + esc(x.job) + '</b><small>Extra job' + (x.stars != null ? ' · ' + signed(x.stars) + ' stars' : '') + esc(when) + '</small></div><span class="tag w">Says done</span></div>' +
+      '<div class="rvb" role="group" aria-label="Set status for ' + esc(x.kid + ' ' + x.job) + '">' +
+      ['Done','Half-done','Missed'].map(function(v){ var cls = v === 'Done' ? 'b-done' : v === 'Half-done' ? 'b-half' : 'b-miss';
+        return '<button type="button" class="' + cls + '" data-act="xreview" data-key="' + esc(x.key) + '" data-value="' + v + '"' + (busyNow ? ' disabled' : '') + '>' + (v === 'Missed' ? 'Not done' : v) + '</button>'; }).join('') + '</div></div>';
+  }
   function reviewView(m){
     var p = m.pending.slice().sort(function(a, b){ return a.day - b.day; }), b = m.blanks.slice().sort(function(a, c){ return a.day - c.day; });
     var open = wbItem && wbItem.webUrl ? '<a class="link" href="' + esc(wbItem.webUrl) + '" target="_blank" rel="noopener">Open the workbook in Excel ↗</a>' : '';
-    return parentHeader('Review', p.length ? p.length + ' job' + (p.length > 1 ? 's' : '') + ' waiting for you' : 'All caught up') +
-      '<div class="sec">Kids say they’re done<span>' + p.length + '</span></div>' + (p.length ? p.map(function(x){ return reviewCard(m, x, true); }).join('') : '<div class="list" style="margin-bottom:6px"><div class="empty">Nothing waiting. Nice!</div></div>') +
+    var total = p.length + m.extraPending.length + m.requests.length, done = p.length + m.extraPending.length;
+    return parentHeader('Review', total ? total + ' item' + (total > 1 ? 's' : '') + ' waiting for you' : 'All caught up') +
+      '<button type="button" class="askbtn" data-act="xassign">＋ Assign an extra job</button>' +
+      (m.requests.length ? '<div class="sec">Extra job requests<span>' + m.requests.length + '</span></div>' + m.requests.map(function(q){ return reqCard(m, q); }).join('') : '') +
+      '<div class="sec">Kids say they’re done<span>' + done + '</span></div>' + (done ? p.map(function(x){ return reviewCard(m, x, true); }).join('') + m.extraPending.map(function(x){ return xReviewCard(m, x); }).join('') : '<div class="list" style="margin-bottom:6px"><div class="empty">Nothing waiting. Nice!</div></div>') +
       '<div class="sec">Still needs a status<span>' + b.length + '</span></div>' + (b.length ? b.map(function(x){ return reviewCard(m, x, false); }).join('') : '<div class="list"><div class="empty">Every job so far has a status.</div></div>') + open;
   }
   function renderNav(){
     var nav = $('nav'), tabs;
     if (state.role === 'kid') tabs = [{id:'me', label:'Me', icon:I.person}, {id:'log', label:'My log', icon:I.star}];
-    else if (state.role === 'parent') tabs = [{id:'me', label:'Kids', icon:I.person}, {id:'family', label:'Family', icon:I.house}, {id:'review', label:'Review', icon:I.search, count:state.model ? state.model.pending.length : 0}, {id:'log', label:'Star log', icon:I.star}];
+    else if (state.role === 'parent') tabs = [{id:'me', label:'Kids', icon:I.person}, {id:'family', label:'Family', icon:I.house}, {id:'review', label:'Review', icon:I.search, count:state.model ? state.model.pending.length + state.model.extraPending.length + state.model.requests.length : 0}, {id:'log', label:'Star log', icon:I.star}];
     else { nav.hidden = true; return; }
     nav.innerHTML = tabs.map(function(t){ return '<button type="button" class="nv" data-act="tab" data-tab="' + t.id + '"' + (state.tab === t.id ? ' aria-current="page"' : '') + '>' + t.icon + '<span>' + t.label + '</span>' + (t.count ? '<span class="cntb" aria-label="' + t.count + ' to review">' + t.count + '</span>' : '') + '</button>'; }).join('');
     nav.hidden = false;
@@ -667,7 +795,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     v.innerHTML = html;
     renderNav();
   }
-
   var toastTimer = null;
   function toast(msg, link, linkText, good){
     var t = $('toast'), a = $('toastLink');
@@ -675,7 +802,6 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     a.hidden = !link; if (link){ a.href = link; a.textContent = linkText || 'Open'; }
     t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.hidden = true; }, link ? 15000 : 7000);
   }
-
   async function onCheckin(btn){
     var kid = btn.getAttribute('data-kid'), job = btn.getAttribute('data-job'), serial = Number(btn.getAttribute('data-serial')), key = checkinKey(serial, kid, job);
     if (sending[key]) return;
@@ -712,6 +838,111 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
       else toast('Excel didn’t accept the update from here. Set ' + job.kid + '’s “' + job.job + '” in the workbook instead.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
     }
+  }
+  function rebuild(){ if (state.data){ state.model = buildModel(state.data); render(); } }
+  async function onAsk(){
+    var m = state.model, k = m && kidByName(state.me); if (!k || state.role !== 'kid' || sending.xask) return;
+    if (!readyForExtra(m, k)){ toast('Finish today’s jobs first, then you can ask for an extra job.', null, null, false); return; }
+    var ok = await askConfirm('Ask to do an extra job', '<p>What extra job would you like to do? Mom or Dad will get a ping to say yes.</p><label class="fld">Extra job<textarea id="xText" rows="3" maxlength="200" placeholder="e.g. Wash the car, rake the front yard"></textarea></label>', 'Send request');
+    var el = $('xText'), job = el ? txt(el.value).replace(/\s+/g, ' ') : '';
+    if (!ok) return;
+    if (!job){ toast('Type the job you want to do, then send it.', null, null, false); return; }
+    sending.xask = true;
+    try {
+      var q = await sendRequest(k.name, job);
+      if (state.data){ state.data.requests = (state.data.requests || []).concat([q]); }
+      delete sending.xask; rebuild();
+      var n = await notifyParent(k.name, job, todaySerial(), {title:'Hearth Stars: extra job request', msg:k.name + ' wants to do an extra job: ' + job + '. Open the Review tab to approve.'});
+      if (n === 'unconfirmed' && lastNotifyUrl) toast('✓ Asked! Mom or Dad should get a notification.', lastNotifyUrl, 'Didn’t buzz? Tap to resend');
+      else toast(n === 'sent' ? '✓ Asked! Mom or Dad just got a notification.' : '✓ Asked! Mom or Dad will see it in the app.');
+      setTimeout(function(){ refresh(true); }, 2000);
+    } catch (e){
+      delete sending.xask; rebuild();
+      if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+      else toast((e && e.message) || 'The request could not be sent.', null, null, false);
+    }
+  }
+  async function onAssign(preKid){
+    var m = state.model; if (!m || state.role !== 'parent') return;
+    var opts = m.kids.map(function(k){ return '<option' + (k.name === preKid ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('');
+    var ok = await askConfirm('Assign an extra job', '<p>It shows up in the kid’s app with a “New job from Mom &amp; Dad!” banner.</p>' +
+      '<label class="fld">Kid<select id="xKid">' + opts + '</select></label>' +
+      '<label class="fld">Job<textarea id="xJob" rows="2" maxlength="200" placeholder="e.g. Clean out the car"></textarea></label>' +
+      '<label class="fld">Stars if done<input id="xStars" type="number" inputmode="numeric" min="0" max="20" value="' + esc(m.extraStars) + '"></label>', 'Assign job');
+    var kid = $('xKid') ? $('xKid').value : '', job = $('xJob') ? txt($('xJob').value).replace(/\s+/g, ' ') : '', stars = $('xStars') ? num($('xStars').value) : null;
+    if (!ok) return;
+    if (!kid || !job){ toast('Pick a kid and type the job, then try again.', null, null, false); return; }
+    if (stars == null) stars = m.extraStars;
+    try {
+      await addExtraRow([kid, job, todaySerial(), 'Parent', 'Assigned', stars, EXTRA_FORMULA, '']);
+      wbCache = null; lastSig = '';
+      toast('✓ Assigned to ' + kid + ': ' + job + '. It will show up in their app shortly.');
+      setTimeout(function(){ refresh(true); }, 2500);
+    } catch (e){
+      if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+      else toast((e && e.message) || 'The job could not be added.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
+    }
+  }
+  async function onRequestDecision(btn, approve){
+    var m = state.model; if (!m) return;
+    var id = btn.getAttribute('data-id'), q = m.requests.filter(function(x){ return x.id === id; })[0]; if (!q || sending['rq' + id]) return;
+    sending['rq' + id] = true; render();
+    try {
+      await addExtraRow([q.kid, q.job, q.serial != null ? q.serial : todaySerial(), 'Kid request', approve ? 'Approved' : 'Declined', m.extraStars, EXTRA_FORMULA, '']);
+      try { if (!/^tmp/.test(id)) await deleteRequest(id); } catch (e2){ if (e2 && e2.message === 'AUTH') throw e2; }
+      if (state.data) state.data.requests = (state.data.requests || []).filter(function(x){ return x.id !== id; });
+      reqFiles = reqFiles.filter(function(x){ return x.id !== id; });
+      delete sending['rq' + id]; wbCache = null; lastSig = ''; rebuild();
+      toast(approve ? '✓ Approved. ' + q.kid + ' can do “' + q.job + '” now.' : '✓ Declined. ' + q.kid + ' will see “Not this time.”');
+      setTimeout(function(){ refresh(true); }, 2500);
+    } catch (e){
+      delete sending['rq' + id]; render();
+      if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+      else toast((e && e.message) || 'Excel didn’t accept the update.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
+    }
+  }
+  async function onXCheckin(btn){
+    var m = state.model; if (!m) return;
+    var x = m.extra.filter(function(e){ return e.key === btn.getAttribute('data-key'); })[0]; if (!x || sending[x.ckey]) return;
+    sending[x.ckey] = true; render();
+    try {
+      await sendCheckin(x.kid, 'Extra: ' + x.job, x.serial);
+      if (m.checkins) m.checkins[x.ckey] = new Date().toISOString();
+      delete sending[x.ckey]; rebuild();
+      var n = await notifyParent(x.kid, 'Extra: ' + x.job, x.serial);
+      if (n === 'unconfirmed' && lastNotifyUrl) toast('✓ Sent! Mom or Dad should get a notification.', lastNotifyUrl, 'Didn’t buzz? Tap to resend');
+      else toast(n === 'sent' ? '✓ Sent! Mom or Dad just got a notification.' : '✓ Sent! Mom or Dad will review it.');
+      setTimeout(function(){ refresh(true); }, 1500);
+    } catch (e){
+      delete sending[x.ckey]; render();
+      if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+      else toast((e && e.message) || 'The check-in could not be sent.', null, null, false);
+    }
+  }
+  async function onXReview(btn){
+    var m = state.model; if (!m) return;
+    var key = btn.getAttribute('data-key'), value = btn.getAttribute('data-value'), x = m.extra.filter(function(e){ return e.key === key; })[0];
+    if (!x || sending['xr' + key]) return;
+    sending['xr' + key] = true; render();
+    try {
+      var token = await getToken(); if (!token) throw new Error('AUTH');
+      if (!wbItem) throw new Error('The workbook is not loaded yet.');
+      await patchRange(token, 'Extra Jobs', x.statusAddr, [[value]]);
+      extraOv[key] = {value:value, at:Date.now()};
+      delete sending['xr' + key]; rebuild();
+      toast('✓ ' + x.kid + ' · ' + x.job + ' set to ' + (value === 'Missed' ? 'Not done' : value) + ' in Excel.');
+      setTimeout(function(){ refresh(true); }, 8000);
+    } catch (e){
+      delete sending['xr' + key]; render();
+      if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+      else toast('Excel didn’t accept the update from here. Set the status on the Extra Jobs tab instead.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
+    }
+  }
+  function onSeen(){
+    var m = state.model, k = m && kidByName(state.me); if (!k) return;
+    var seen = seenList(); newJobs(m, k).forEach(function(x){ seen.push(seenId(x)); });
+    try { localStorage.setItem('hs.seenExtra', JSON.stringify(seen.slice(-100))); } catch(e){}
+    render(); var t = $('xjobs'); if (t && t.scrollIntoView) t.scrollIntoView({behavior:'smooth', block:'start'});
   }
   /* Start a new week: archive (only when the week changes) → set Monday → clear Star log → reset statuses from Due days. */
   async function onNewWeek(){
@@ -781,10 +1012,16 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (act === 'checkin') onCheckin(b);
     else if (act === 'review') onReview(b);
     else if (act === 'newweek') onNewWeek();
+    else if (act === 'xask') onAsk();
+    else if (act === 'xassign') onAssign(b.getAttribute('data-kid') || (state.tab === 'me' ? state.viewKid : ''));
+    else if (act === 'xapprove') onRequestDecision(b, true);
+    else if (act === 'xdecline') onRequestDecision(b, false);
+    else if (act === 'xcheckin') onXCheckin(b);
+    else if (act === 'xreview') onXReview(b);
+    else if (act === 'xseen') onSeen();
     else if (act === 'tab'){ state.tab = b.getAttribute('data-tab'); render(); window.scrollTo(0, 0); }
     else if (act === 'pick'){ state.viewKid = b.getAttribute('data-kid'); state.tab = 'me'; render(); window.scrollTo(0, 0); }
   });
-
   function resolveRole(){
     var map = CONFIG.KID_ACCOUNTS || {}, keys = Object.keys(map), who = signedInAs().toLowerCase(), hit = null;
     if (!keys.length) return {role:'parent', me:null};
@@ -806,7 +1043,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       if (!data){ if (!state.data) showSignIn('Sign in once to see your stars on this device.'); setStatus('Not signed in.'); return; }
       var r = resolveRole(); if (state.role !== r.role) state.tab = 'me';
       state.role = r.role; state.me = r.me;
-      var sig = (data.version || '') + '|' + JSON.stringify(data.checkins || {}) + '|' + Object.keys(overrides).join(',') + '|' + todaySerial() + '|' + resetting;
+      var sig = (data.version || '') + '|' + JSON.stringify(data.checkins || {}) + '|' + (data.requests || []).map(function(q){ return q.id; }).join(',') + '|' + Object.keys(overrides).join(',') + '|' + Object.keys(extraOv).join(',') + '|' + todaySerial() + '|' + resetting;
       state.data = data;
       if (sig !== lastSig || !state.model){ lastSig = sig; state.model = buildModel(data); render(); }
       $('refreshBtn').hidden = false; $('signOutBtn').hidden = false;
