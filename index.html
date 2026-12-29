@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#F2F4F8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0B1424" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Hearth Stars">
-<title>Hearth Stars</title>
-<!-- HEARTH STARS (v19). Settings live in config.js (same folder). -->
+<meta name="apple-mobile-web-app-title" content="Chore Stars">
+<title>Chore Stars</title>
+<!-- CHORE STARS (v19). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -852,7 +852,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       var q = await sendRequest(k.name, job);
       if (state.data){ state.data.requests = (state.data.requests || []).concat([q]); }
       delete sending.xask; rebuild();
-      var n = await notifyParent(k.name, job, todaySerial(), {title:'Hearth Stars: extra job request', msg:k.name + ' wants to do an extra job: ' + job + '. Open the Review tab to approve.'});
+      var n = await notifyParent(k.name, job, todaySerial(), {title:'Chore Stars: extra job request', msg:k.name + ' wants to do an extra job: ' + job + '. Open the Review tab to approve.'});
       if (n === 'unconfirmed' && lastNotifyUrl) toast('✓ Asked! Mom or Dad should get a notification.', lastNotifyUrl, 'Didn’t buzz? Tap to resend');
       else toast(n === 'sent' ? '✓ Asked! Mom or Dad just got a notification.' : '✓ Asked! Mom or Dad will see it in the app.');
       setTimeout(function(){ refresh(true); }, 2000);
@@ -1061,7 +1061,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     return {role:'none', me:null};
   }
   function showSignIn(msg){
-    $('view').innerHTML = '<div class="gate"><h2>Hearth Stars</h2><p>' + esc(msg) + '</p><button type="button" id="signInBtn">Sign in with Microsoft</button></div>';
+    $('view').innerHTML = '<div class="gate"><h2>Chore Stars</h2><p>' + esc(msg) + '</p><button type="button" id="signInBtn">Sign in with Microsoft</button></div>';
     $('nav').hidden = true; $('refreshBtn').hidden = true; $('signOutBtn').hidden = true;
     $('signInBtn').addEventListener('click', function(){ sessionStorage.removeItem('hs.silentFailed'); signIn(false); });
   }
