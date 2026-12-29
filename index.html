@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Team Serra HQ">
 <title>Team Serra HQ</title>
-<!-- TEAM SERRA HQ (v20, formerly Hearth Stars). Settings live in config.js (same folder). -->
+<!-- TEAM SERRA HQ (v21, formerly Hearth Stars; adds parent Star log entries). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -142,6 +142,11 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 .banner button{border:0;border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;background:var(--navbg);color:#fff;white-space:nowrap}
 .askbtn{display:block;margin:10px 12px 0;width:calc(100% - 24px);border:2px dashed var(--line2);background:var(--surface);color:var(--ink);border-radius:16px;padding:12px;font-weight:800;font-size:14px}
 .askbtn[disabled]{opacity:.55;cursor:default}
+.askbtn.logbtn{border-style:solid;border-color:var(--gold)}
+.stepper{display:flex;gap:8px;align-items:center;margin-top:4px}
+.stepper button{flex:0 0 46px;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--chip);color:var(--ink);font-size:22px;font-weight:800}
+.fld .stepper input{flex:1;margin-top:0;text-align:center;font-size:18px;font-weight:800}
+.fldhint{font-size:12px;color:var(--muted);font-weight:500;margin:4px 0 0}
 .askhint{margin:6px 18px 0;font-size:12px;color:var(--muted)}
 .fld{display:block;margin:10px 0 0;font-size:13px;font-weight:700}
 .fld textarea,.fld input,.fld select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-weight:500}
@@ -163,6 +168,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 <div class="toast" id="toast" hidden role="status" aria-live="polite">
   <span class="msg" id="toastMsg"></span>
   <a id="toastLink" href="#" target="_blank" rel="noopener" hidden></a>
+  <button type="button" id="toastUndo" hidden>Undo</button>
   <button type="button" id="toastClose" aria-label="Close message">✕</button>
 </div>
 <script>
@@ -462,10 +468,12 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       var kH = findRow(su, function(x){ return txt(x[0]) === 'Kid' && /weekly allowance/i.test(txt(x[3])); });
       if (jH < 0 || sH < 0 || wR < 0 || kH < 0) throw new Error('A table on This Week or Setup could not be found. Check that its header labels were not renamed.');
       FIRST_JOB_ROW = jH + 2; WEEK_CELL = 'D' + (wR + 1); LOG_REF = logRef;
+      var rH = findRow(su, function(x){ return txt(x[0]) === 'Reason' && txt(x[4]) === 'Stars'; }), reasons = [];
+      if (rH >= 0) for (var ri = rH + 1; ri < su.length && txt(su[ri][0]) !== ''; ri++){ var rv = num(su[ri][4]); if (rv != null) reasons.push({reason:txt(su[ri][0]), stars:rv}); }
       function rule(re){ var i = findRow(su, function(x){ return re.test(txt(x[0])); }); return i < 0 ? '' : su[i][4]; }
       wbCache = {version:version, saved:item.lastModifiedDateTime ? new Date(item.lastModifiedDateTime) : null,
         summary:block(tw, sH, 8), jobs:block(tw, jH, 10), week:[[tw[wR][2]]],
-        setup:block(su, kH, 8),
+        setup:block(su, kH, 8), reasons:reasons,
         rules:[[rule(/main job deduction.*missed/i)],[rule(/bonus cap/i)],[rule(/main job deduction.*half/i)],[rule(/shared job name/i)],[rule(/shared job deduction/i)],[rule(/^extra household job/i)]],
         extra:exRef ? await wb.range('Extra Jobs', exRef) : null, extraRef:exRef || '',
         log:await wb.range('This Week', logRef)};
@@ -578,7 +586,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
         }
       });
     }
-    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:log, rawLog:rawLog, bonusCap:bonusCap, checkins:d.checkins, checkinError:d.checkinError, pending:pending, blanks:blanks, extra:extra, extraPending:extra.filter(function(x){ return x.waiting; }), requests:requests, extraStars:extraStars};
+    return {weekStart:weekStart, todayIdx:ti, kids:kids, setup:setup, jobs:jobs, labels:labels, log:log, rawLog:rawLog, bonusCap:bonusCap, checkins:d.checkins, checkinError:d.checkinError, pending:pending, blanks:blanks, extra:extra, extraPending:extra.filter(function(x){ return x.waiting; }), requests:requests, extraStars:extraStars, reasons:d.reasons || []};
   }
   function kidStyle(k){ var c = k.color; return '--kl:' + c.l + ';--kdl:' + c.dl + ';--kld:' + c.d + ';--kdd:' + c.dd + ';--ksl:' + c.sl + ';--ksd:' + c.sd + ';--ktl:' + c.tl + ';--ktd:' + c.td + ';--kh1l:' + c.h1l + ';--kh2l:' + c.h2l + ';--kh1d:' + c.h1d + ';--kh2d:' + c.h2d; }
   function kidByName(n){ return (state.model ? state.model.kids : []).filter(function(k){ return k.name === n; })[0] || null; }
@@ -683,7 +691,8 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var cheer = lv ? '<p class="cheer">' + lv.icon + ' ' + esc(lv.msg) + '</p>' : '';
     var jobsHtml = m.todayIdx == null ? '<div class="empty">Today is outside the tracked week.</div>' : !k.jobs.length ? '<div class="empty">No main jobs listed.</div>' : k.jobs.slice().sort(function(a, b){ var na = (a.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0, nb = (b.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0; return (na - nb) || (a.row - b.row); }).map(function(j){ return jobRow(m, k, j); }).join('');
     var hint = canCheckFor(k.name) ? 'Tap a job when you’re done' : forParent ? 'Read-only for parents' : '';
-    return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + (forParent ? '' : newJobBanner(m, k)) + badges + cheer +
+    var logBtn = (forParent && state.role === 'parent') ? '<button type="button" class="askbtn logbtn" data-act="logadd" data-kid="' + esc(k.name) + '">⭐ Add to Star log for ' + esc(k.name) + '</button>' : '';
+    return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + (forParent ? '' : newJobBanner(m, k)) + badges + cheer + logBtn +
       '<div class="sec">Today’s jobs<span>' + esc(hint) + '</span></div><div class="list">' + jobsHtml + '</div>' + extraSection(m, k, forParent) +
       '<div class="sec">This week</div>' + weekDots(m, k) + '</div>';
   }
@@ -708,7 +717,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function parentLog(m){
     var sm = 0, so = 0, sb = 0; m.kids.forEach(function(k){ sm += k.main || 0; so += k.other || 0; sb += k.bonus || 0; });
     var notes = m.kids.map(function(k){ return capNote(m, k).replace('Bonus stars are capped', esc(k.name) + ': bonus stars are capped'); }).join('');
-    return parentHeader('Star log', 'Every star added or taken away this week') + '<div class="sec">Family totals</div>' + totals(sm, so, sb) + notes +
+    return parentHeader('Star log', 'Every star added or taken away this week') + '<button type="button" class="askbtn logbtn" data-act="logadd" data-kid="">⭐ Add to Star log</button>' + '<div class="sec">Family totals</div>' + totals(sm, so, sb) + notes +
       '<div class="sec">Every change<span>' + m.log.length + '</span></div>' + logList(m.log, true);
   }
   function newWeekCard(m){
@@ -798,6 +807,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   var toastTimer = null;
   function toast(msg, link, linkText, good){
     var t = $('toast'), a = $('toastLink');
+    $('toastUndo').hidden = true; $('toastUndo').onclick = null;
     $('toastMsg').textContent = msg; t.style.borderLeftColor = good === false ? 'var(--miss)' : 'var(--ok)';
     a.hidden = !link; if (link){ a.href = link; a.textContent = linkText || 'Open'; }
     t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.hidden = true; }, link ? 15000 : 7000);
@@ -945,6 +955,72 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     render(); var t = $('xjobs'); if (t && t.scrollIntoView) t.scrollIntoView({behavior:'smooth', block:'start'});
   }
   /* Start a new week: archive (only when the week changes) → set Monday → clear Star log → reset statuses from Due days. */
+
+  /* Parents: add a bonus or deduction to the Star log (This Week › StarLog). The Stars column is a formula, so it is never written (null = leave as is). */
+  function logRowValues(hdr, vals){
+    return hdr.map(function(hc){ var key = txt(hc).toLowerCase(); return Object.prototype.hasOwnProperty.call(vals, key) ? vals[key] : null; });
+  }
+  async function onLogAdd(preKid){
+    var m = state.model; if (!m || state.role !== 'parent') return;
+    var kidOpts = m.kids.map(function(k){ return '<option' + (k.name === preKid ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('');
+    if (!preKid) kidOpts = '<option value="" selected disabled>Choose a kid…</option>' + kidOpts;
+    var rOpts = '<option value="" selected disabled>Choose a reason…</option>' + m.reasons.map(function(r, i){ return '<option value="' + i + '">' + esc(r.reason) + ' (' + signed(r.stars) + ')</option>'; }).join('') + '<option value="other">✏️ Other: type my own reason and stars</option>';
+    var today = todaySerial(), lo = m.weekStart, hi = m.weekStart == null ? null : m.weekStart + 6, def = today;
+    if (lo != null && (def < lo || def > hi)) def = hi;
+    var dlg = askConfirm('Add to Star log',
+      '<p>Saves straight to the Star log in Excel. It shows up in the kid’s log within about 30 seconds.</p>' +
+      '<label class="fld">Kid<select id="lgKid">' + kidOpts + '</select></label>' +
+      '<label class="fld">Reason<select id="lgReason">' + rOpts + '</select></label>' +
+      '<div id="lgCustom" hidden><label class="fld">Your reason<input id="lgText" type="text" maxlength="120" placeholder="e.g. Shoveled the driveway"></label>' +
+      '<div class="fld">Stars<div class="stepper"><button type="button" id="lgMinus" aria-label="One less star">−</button><input id="lgStars" type="number" inputmode="numeric" min="-20" max="20" step="1" value="1" aria-label="Stars"><button type="button" id="lgPlus" aria-label="One more star">＋</button></div><p class="fldhint">Plus adds stars, minus takes them away (−20 to +20). Bonuses still count toward the weekly cap.</p></div></div>' +
+      '<label class="fld">Date<input id="lgDate" type="date" value="' + esc(serialToIso(def)) + '"' + (lo != null ? ' min="' + esc(serialToIso(lo)) + '" max="' + esc(serialToIso(hi)) + '"' : '') + '></label>' +
+      '<label class="fld">Note (optional)<textarea id="lgNote" rows="2" maxlength="200" placeholder="e.g. TV left on in the basement"></textarea></label>', 'Add to Star log');
+    var sel = $('lgReason'), box = $('lgCustom'), inp = $('lgStars');
+    function bump(d){ var v = num(inp.value); v = (v == null ? 0 : v) + d; if (v === 0) v += d; inp.value = Math.max(-20, Math.min(20, v)); }
+    sel.onchange = function(){ box.hidden = sel.value !== 'other'; if (!box.hidden) $('lgText').focus(); };
+    $('lgMinus').onclick = function(){ bump(-1); }; $('lgPlus').onclick = function(){ bump(1); };
+    var kidEl = $('lgKid'), dateEl = $('lgDate'), noteEl = $('lgNote'), textEl = $('lgText');
+    var ok = await dlg;
+    if (!ok) return;
+    var kid = kidEl.value, rv = sel.value, note = txt(noteEl.value).replace(/\s+/g, ' '), date = isoToSerial(dateEl.value), reason = '', custom = '', stars = null;
+    if (rv === 'other'){ reason = txt(textEl.value).replace(/\s+/g, ' '); stars = num(inp.value); custom = stars; }
+    else if (rv !== ''){ var pick = m.reasons[Number(rv)]; if (pick){ reason = pick.reason; stars = pick.stars; } }
+    if (!kid || !reason){ toast('Pick a kid and a reason (or type your own), then try again.', null, null, false); return; }
+    if (rv === 'other' && (stars == null || stars === 0 || Math.round(stars) !== stars || Math.abs(stars) > 20)){ toast('Stars must be a whole number from −20 to +20 (not 0).', null, null, false); return; }
+    if (date == null) date = def;
+    if (lo != null && (date < lo || date > hi)){ toast('Pick a date in this week (' + dayLabel(lo) + ' to ' + dayLabel(hi) + ').', null, null, false); return; }
+    try {
+      var token = await getToken(); if (!token) throw new Error('AUTH');
+      wbCache = null; var d = await fetchData(); if (!d) throw new Error('AUTH'); state.data = d;
+      var raw = d.log || [], hdr = raw[0] || [];
+      var cK = colIndex(hdr, 'Kid'), cR = colIndex(hdr, 'Reason'), cC = colIndex(hdr, 'Custom stars');
+      if (cK < 0 || cR < 0 || colIndex(hdr, 'Date') < 0) throw new Error('The Star log table on This Week could not be found.');
+      if (rv === 'other' && cC < 0) throw new Error('The Star log needs a “Custom stars” column for your own reasons.');
+      var vals = {'kid':kid, 'reason':reason, 'date':date, 'note':note}; if (cC >= 0) vals['custom stars'] = custom;
+      var row = logRowValues(hdr, vals), lr = LOG_REF.split(':'), ls = parseRef(lr[0]), le = parseRef(lr[1] || lr[0]);
+      var slot = -1; for (var i = 1; i < raw.length; i++){ if (txt(raw[i][cK]) === '' && txt(raw[i][cR]) === ''){ slot = i; break; } }
+      var sheetRow;
+      if (slot > 0){ sheetRow = ls.r + slot; await patchRange(token, 'This Week', colName(ls.c) + sheetRow + ':' + colName(ls.c + hdr.length - 1) + sheetRow, [row], 'The Star log entry could not be saved'); }
+      else { sheetRow = le.r + 1; await api(wbPath() + "/tables('StarLog')/rows/add", token, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:[row]}), what:'The Star log entry could not be saved', hint:'Check that the Star log table on This Week still exists.'}); }
+      wbCache = null; lastSig = '';
+      toast('✓ ' + kid + ': ' + reason + ' (' + signed(stars) + ') added to the Star log.');
+      var u = $('toastUndo'); u.hidden = false;
+      u.onclick = async function(){
+        u.hidden = true; u.onclick = null;
+        try {
+          var tk = await getToken(); if (!tk) throw new Error('AUTH');
+          var blank = {'kid':'', 'reason':'', 'date':'', 'note':''}; if (cC >= 0) blank['custom stars'] = '';
+          await patchRange(tk, 'This Week', colName(ls.c) + sheetRow + ':' + colName(ls.c + hdr.length - 1) + sheetRow, [logRowValues(hdr, blank)], 'The entry could not be undone');
+          wbCache = null; lastSig = ''; toast('↩ Removed: ' + kid + ' · ' + reason + '.');
+          setTimeout(function(){ refresh(true); }, 2500);
+        } catch (e2){ toast((e2 && e2.message) || 'The entry could not be undone.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false); }
+      };
+      setTimeout(function(){ refresh(true); }, 2500);
+    } catch (e){
+      if (e && e.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+      else toast((e && e.message) || 'The Star log entry could not be saved.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
+    }
+  }
   async function onNewWeek(){
     var m = state.model; if (!m || resetting || state.role !== 'parent') return;
     var next = upcomingMonday(), same = m.weekStart === next, label = dayLabel(next, {weekday:'long', month:'long', day:'numeric'});
@@ -976,6 +1052,8 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
         for (var i = 0; i < n; i++){ blank3.push(['', '', '']); blank1.push(['']); }
         await patchRange(token, 'This Week', colName(ls.c) + (ls.r + 1) + ':' + colName(ls.c + 2) + le.r, blank3);
         await patchRange(token, 'This Week', colName(ls.c + 4) + (ls.r + 1) + ':' + colName(ls.c + 4) + le.r, blank1);
+        var cuI = state.data && state.data.log && state.data.log[0] ? colIndex(state.data.log[0], 'Custom stars') : -1;
+        if (cuI >= 0) await patchRange(token, 'This Week', colName(ls.c + cuI) + (ls.r + 1) + ':' + colName(ls.c + cuI) + le.r, blank1);
       }
       step = 'resetting job statuses';
       var rows = m.jobs.slice().sort(function(a, b){ return a.row - b.row; }).map(function(j){
@@ -1042,6 +1120,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (act === 'checkin') onCheckin(b);
     else if (act === 'review') onReview(b);
     else if (act === 'newweek') onNewWeek();
+    else if (act === 'logadd') onLogAdd(b.getAttribute('data-kid') || '');
     else if (act === 'xask') onAsk();
     else if (act === 'xassign') onAssign(b.getAttribute('data-kid') || (state.tab === 'me' ? state.viewKid : ''));
     else if (act === 'xapprove') onRequestDecision(b, true);
