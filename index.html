@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Team Serra HQ">
 <title>Team Serra HQ</title>
-<!-- TEAM SERRA HQ (v22, formerly Hearth Stars; parent Star log entries with reliable undo). Settings live in config.js (same folder). -->
+<!-- TEAM SERRA HQ (v23, formerly Hearth Stars; parent Star log entries, matched parent action buttons). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -142,7 +142,11 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
 .banner button{border:0;border-radius:999px;padding:8px 12px;font-weight:800;font-size:13px;background:var(--navbg);color:#fff;white-space:nowrap}
 .askbtn{display:block;margin:10px 12px 0;width:calc(100% - 24px);border:2px dashed var(--line2);background:var(--surface);color:var(--ink);border-radius:16px;padding:12px;font-weight:800;font-size:14px}
 .askbtn[disabled]{opacity:.55;cursor:default}
-.askbtn.logbtn{border-style:solid;border-color:var(--gold)}
+.pbtn{display:flex;align-items:center;gap:12px;text-align:left;border:1.5px solid var(--line);box-shadow:var(--shadow);padding:10px 14px}
+.pbtn + .pbtn{margin-top:8px}
+.pbtn i{flex:0 0 36px;height:36px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:18px;font-weight:800}
+.pbtn span{display:block;min-width:0}.pbtn b{display:block;font-size:14px}.pbtn small{display:block;font-weight:600;color:var(--muted);font-size:12px;margin-top:1px}
+.pbtn-x i{background:var(--waitbg);color:var(--wait)}.pbtn-s i{background:var(--halfbg);color:var(--half)}
 .stepper{display:flex;gap:8px;align-items:center;margin-top:4px}
 .stepper button{flex:0 0 46px;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--chip);color:var(--ink);font-size:22px;font-weight:800}
 .fld .stepper input{flex:1;margin-top:0;text-align:center;font-size:18px;font-weight:800}
@@ -648,7 +652,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       ask = readyForExtra(m, k) ? '<button type="button" class="askbtn" data-act="xask">＋ Ask to do an extra job</button>'
         : '<button type="button" class="askbtn" disabled>＋ Ask to do an extra job</button><p class="askhint">Finish today’s jobs first (tap I’m done! on each one), then you can ask for an extra job.</p>';
     } else if (forParent && state.role === 'parent'){
-      ask = '<button type="button" class="askbtn" data-act="xassign" data-kid="' + esc(k.name) + '">＋ Assign an extra job to ' + esc(k.name) + '</button>';
+      ask = '<button type="button" class="askbtn pbtn pbtn-x" data-act="xassign" data-kid="' + esc(k.name) + '"><i aria-hidden="true">＋</i><span><b>Assign an extra job to ' + esc(k.name) + '</b><small>They get a “New job” banner</small></span></button>';
     }
     if (!rows && !ask) return '';
     return '<div class="sec" id="xjobs">Extra jobs<span>' + (mine ? 'Earn bonus stars' : '') + '</span></div>' + (rows ? '<div class="list">' + rows + '</div>' : '') + ask;
@@ -691,9 +695,9 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     var cheer = lv ? '<p class="cheer">' + lv.icon + ' ' + esc(lv.msg) + '</p>' : '';
     var jobsHtml = m.todayIdx == null ? '<div class="empty">Today is outside the tracked week.</div>' : !k.jobs.length ? '<div class="empty">No main jobs listed.</div>' : k.jobs.slice().sort(function(a, b){ var na = (a.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0, nb = (b.st[m.todayIdx] || '').toLowerCase() === 'not due' ? 1 : 0; return (na - nb) || (a.row - b.row); }).map(function(j){ return jobRow(m, k, j); }).join('');
     var hint = canCheckFor(k.name) ? 'Tap a job when you’re done' : forParent ? 'Read-only for parents' : '';
-    var logBtn = (forParent && state.role === 'parent') ? '<button type="button" class="askbtn logbtn" data-act="logadd" data-kid="' + esc(k.name) + '">⭐ Add to Star log for ' + esc(k.name) + '</button>' : '';
-    return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + (forParent ? '' : newJobBanner(m, k)) + badges + cheer + logBtn +
-      '<div class="sec">Today’s jobs<span>' + esc(hint) + '</span></div><div class="list">' + jobsHtml + '</div>' + extraSection(m, k, forParent) +
+    var logBtn = (forParent && state.role === 'parent') ? '<button type="button" class="askbtn pbtn pbtn-s" data-act="logadd" data-kid="' + esc(k.name) + '"><i aria-hidden="true">★</i><span><b>Add to Star log for ' + esc(k.name) + '</b><small>Bonus or deduction, saved to Excel</small></span></button>' : '';
+    return '<div class="kid" style="' + kidStyle(k) + '">' + kidHeader(m, k, forParent) + (forParent ? '' : newJobBanner(m, k)) + badges + cheer +
+      '<div class="sec">Today’s jobs<span>' + esc(hint) + '</span></div><div class="list">' + jobsHtml + '</div>' + extraSection(m, k, forParent) + logBtn +
       '<div class="sec">This week</div>' + weekDots(m, k) + '</div>';
   }
   function logList(items, showKid){
@@ -717,7 +721,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function parentLog(m){
     var sm = 0, so = 0, sb = 0; m.kids.forEach(function(k){ sm += k.main || 0; so += k.other || 0; sb += k.bonus || 0; });
     var notes = m.kids.map(function(k){ return capNote(m, k).replace('Bonus stars are capped', esc(k.name) + ': bonus stars are capped'); }).join('');
-    return parentHeader('Star log', 'Every star added or taken away this week') + '<button type="button" class="askbtn logbtn" data-act="logadd" data-kid="">⭐ Add to Star log</button>' + '<div class="sec">Family totals</div>' + totals(sm, so, sb) + notes +
+    return parentHeader('Star log', 'Every star added or taken away this week') + '<div class="sec">Family totals</div>' + totals(sm, so, sb) + notes + '<button type="button" class="askbtn pbtn pbtn-s" data-act="logadd" data-kid=""><i aria-hidden="true">★</i><span><b>Add to Star log</b><small>Bonus or deduction for any kid</small></span></button>' +
       '<div class="sec">Every change<span>' + m.log.length + '</span></div>' + logList(m.log, true);
   }
   function newWeekCard(m){
