@@ -652,7 +652,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       ask = readyForExtra(m, k) ? '<button type="button" class="askbtn" data-act="xask">＋ Ask to do an extra job</button>'
         : '<button type="button" class="askbtn" disabled>＋ Ask to do an extra job</button><p class="askhint">Finish today’s jobs first (tap I’m done! on each one), then you can ask for an extra job.</p>';
     } else if (forParent && state.role === 'parent'){
-      ask = '<button type="button" class="askbtn pbtn pbtn-x" data-act="xassign" data-kid="' + esc(k.name) + '"><i aria-hidden="true">＋</i><span><b>Assign an extra job to ' + esc(k.name) + '</b><small>They’ll get a “New Job!” alert on their app</small></span></button>';
+      ask = '<button type="button" class="askbtn pbtn pbtn-x" data-act="xassign" data-kid="' + esc(k.name) + '"><i aria-hidden="true">＋</i><span><b>Assign an extra job to ' + esc(k.name) + '</b><small>They’ll get a “New Job!” alert on their app.</small></span></button>';
     }
     if (!rows && !ask) return '';
     return '<div class="sec" id="xjobs">Extra jobs<span>' + (mine ? 'Earn bonus stars' : '') + '</span></div>' + (rows ? '<div class="list">' + rows + '</div>' : '') + ask;
