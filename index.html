@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Team Serra HQ">
 <title>Team Serra HQ</title>
-<!-- TEAM SERRA HQ (v21, formerly Hearth Stars; adds parent Star log entries). Settings live in config.js (same folder). -->
+<!-- TEAM SERRA HQ (v22, formerly Hearth Stars; parent Star log entries with reliable undo). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -956,6 +956,26 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   }
   /* Start a new week: archive (only when the week changes) → set Monday → clear Star log → reset statuses from Due days. */
 
+
+  /* Live Star log helpers: read straight from Excel (not the downloaded copy, which can lag) and retry while Excel is busy saving. */
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  async function withRetry(fn){
+    var waits = [1500, 3000, 5000, 8000];
+    for (var i = 0; ; i++){
+      try { return await fn(); }
+      catch (e){ if (!e || e.message === 'AUTH' || [409, 423, 429, 500, 502, 503, 504].indexOf(e.status) < 0 || i >= waits.length) throw e; await sleep(waits[i]); }
+    }
+  }
+  async function liveLog(token){
+    var j = await withRetry(function(){ return api(wbPath() + "/tables('StarLog')/range?$select=address,values", token, {what:'The Star log could not be read', hint:'Check that the Star log table on This Week still exists.'}); });
+    var a = String(j.address || '').split('!').pop().split(':'), st = parseRef(a[0].replace(/\$/g, '')), en = parseRef((a[1] || a[0]).replace(/\$/g, ''));
+    if (!st || !j.values || !j.values.length) throw new Error('The Star log table on This Week could not be found.');
+    return {hdr:j.values[0], rows:j.values.slice(1), r0:st.r, c0:st.c, rEnd:en ? en.r : st.r + j.values.length - 1};
+  }
+  function sameEntry(row, hdr, e){
+    function g(n){ var i = colIndex(hdr, n); return i < 0 ? '' : row[i]; }
+    return txt(g('Kid')) === e.kid && txt(g('Reason')) === e.reason && num(g('Date')) === e.date && txt(g('Note')) === e.note;
+  }
   /* Parents: add a bonus or deduction to the Star log (This Week › StarLog). The Stars column is a formula, so it is never written (null = leave as is). */
   function logRowValues(hdr, vals){
     return hdr.map(function(hc){ var key = txt(hc).toLowerCase(); return Object.prototype.hasOwnProperty.call(vals, key) ? vals[key] : null; });
@@ -991,29 +1011,40 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     if (lo != null && (date < lo || date > hi)){ toast('Pick a date in this week (' + dayLabel(lo) + ' to ' + dayLabel(hi) + ').', null, null, false); return; }
     try {
       var token = await getToken(); if (!token) throw new Error('AUTH');
-      wbCache = null; var d = await fetchData(); if (!d) throw new Error('AUTH'); state.data = d;
-      var raw = d.log || [], hdr = raw[0] || [];
+      if (!wbItem) throw new Error('The workbook is not loaded yet.');
+      var L = await liveLog(token), hdr = L.hdr;
       var cK = colIndex(hdr, 'Kid'), cR = colIndex(hdr, 'Reason'), cC = colIndex(hdr, 'Custom stars');
       if (cK < 0 || cR < 0 || colIndex(hdr, 'Date') < 0) throw new Error('The Star log table on This Week could not be found.');
       if (rv === 'other' && cC < 0) throw new Error('The Star log needs a “Custom stars” column for your own reasons.');
+      var entry = {kid:kid, reason:reason, date:date, note:note};
       var vals = {'kid':kid, 'reason':reason, 'date':date, 'note':note}; if (cC >= 0) vals['custom stars'] = custom;
-      var row = logRowValues(hdr, vals), lr = LOG_REF.split(':'), ls = parseRef(lr[0]), le = parseRef(lr[1] || lr[0]);
-      var slot = -1; for (var i = 1; i < raw.length; i++){ if (txt(raw[i][cK]) === '' && txt(raw[i][cR]) === ''){ slot = i; break; } }
-      var sheetRow;
-      if (slot > 0){ sheetRow = ls.r + slot; await patchRange(token, 'This Week', colName(ls.c) + sheetRow + ':' + colName(ls.c + hdr.length - 1) + sheetRow, [row], 'The Star log entry could not be saved'); }
-      else { sheetRow = le.r + 1; await api(wbPath() + "/tables('StarLog')/rows/add", token, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:[row]}), what:'The Star log entry could not be saved', hint:'Check that the Star log table on This Week still exists.'}); }
+      var row = logRowValues(hdr, vals), lastCol = colName(L.c0 + hdr.length - 1);
+      var slot = -1; for (var i = 0; i < L.rows.length; i++){ if (txt(L.rows[i][cK]) === '' && txt(L.rows[i][cR]) === ''){ slot = i; break; } }
+      if (slot >= 0){ var sr = L.r0 + 1 + slot; await withRetry(function(){ return patchRange(token, 'This Week', colName(L.c0) + sr + ':' + lastCol + sr, [row], 'The Star log entry could not be saved'); }); }
+      else await withRetry(function(){ return api(wbPath() + "/tables('StarLog')/rows/add", token, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({values:[row]}), what:'The Star log entry could not be saved', hint:'Check that the Star log table on This Week still exists.'}); });
       wbCache = null; lastSig = '';
       toast('✓ ' + kid + ': ' + reason + ' (' + signed(stars) + ') added to the Star log.');
       var u = $('toastUndo'); u.hidden = false;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function(){ $('toast').hidden = true; u.hidden = true; u.onclick = null; }, 20000);
       u.onclick = async function(){
         u.hidden = true; u.onclick = null;
+        toast('Removing ' + kid + ' · ' + reason + '…');
         try {
           var tk = await getToken(); if (!tk) throw new Error('AUTH');
-          var blank = {'kid':'', 'reason':'', 'date':'', 'note':''}; if (cC >= 0) blank['custom stars'] = '';
-          await patchRange(tk, 'This Week', colName(ls.c) + sheetRow + ':' + colName(ls.c + hdr.length - 1) + sheetRow, [logRowValues(hdr, blank)], 'The entry could not be undone');
+          var L2 = await liveLog(tk), hit = -1;
+          for (var k2 = L2.rows.length - 1; k2 >= 0; k2--){ if (sameEntry(L2.rows[k2], L2.hdr, entry)){ hit = k2; break; } }
+          if (hit < 0){ toast('That entry is already gone from the Star log.'); wbCache = null; lastSig = ''; refresh(true); return; }
+          var blank = {'kid':'', 'reason':'', 'date':'', 'note':''}; if (colIndex(L2.hdr, 'Custom stars') >= 0) blank['custom stars'] = '';
+          var ur = L2.r0 + 1 + hit, uAddr = colName(L2.c0) + ur + ':' + colName(L2.c0 + L2.hdr.length - 1) + ur;
+          await withRetry(function(){ return patchRange(tk, 'This Week', uAddr, [logRowValues(L2.hdr, blank)], 'The entry could not be undone'); });
+          var L3 = await liveLog(tk);
+          if (L3.rows[hit] && sameEntry(L3.rows[hit], L3.hdr, entry)) throw new Error('Excel didn’t remove the entry. Delete it on This Week › Star log.');
           wbCache = null; lastSig = ''; toast('↩ Removed: ' + kid + ' · ' + reason + '.');
           setTimeout(function(){ refresh(true); }, 2500);
-        } catch (e2){ toast((e2 && e2.message) || 'The entry could not be undone.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false); }
+        } catch (e2){
+          if (e2 && e2.message === 'AUTH') showSignIn('Your sign-in expired. Please sign in again.');
+          else toast((e2 && e2.message) || 'The entry could not be undone.', wbItem && wbItem.webUrl, 'Open in Excel ↗', false);
+        }
       };
       setTimeout(function(){ refresh(true); }, 2500);
     } catch (e){
