@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#F2F4F8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0B1424" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Chore Stars">
-<title>Chore Stars</title>
-<!-- CHORE STARS (v19). Settings live in config.js (same folder). -->
+<meta name="apple-mobile-web-app-title" content="Team Serra HQ">
+<title>Team Serra HQ</title>
+<!-- TEAM SERRA HQ (v20, formerly Hearth Stars). Settings live in config.js (same folder). -->
 <style>
 :root{
   --bg:#F2F4F8;--surface:#FFFFFF;--ink:#16202E;--muted:#434E60;--line:#E1E6EE;--line2:#8692A6;--chip:#EDF1F7;
@@ -399,13 +399,13 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function publishUrlFor(kid, job, serial){
     var bk = barkKey(); if (!bk) return '';
     var msg = kid + ' finished: ' + job + ' (' + dayLabel(serial) + '). Ready for you to check!';
-    return 'https://api.day.app/' + encodeURIComponent(bk) + '/' + encodeURIComponent('Hearth Stars check-in') + '/' + encodeURIComponent(msg) +
-      '?group=HearthStars&url=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
+    return 'https://api.day.app/' + encodeURIComponent(bk) + '/' + encodeURIComponent('Team Serra HQ check-in') + '/' + encodeURIComponent(msg) +
+      '?group=TeamSerraHQ&url=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
   }
   function barkUrl(title, msg){
     var bk = barkKey(); if (!bk) return '';
     return 'https://api.day.app/' + encodeURIComponent(bk) + '/' + encodeURIComponent(title) + '/' + encodeURIComponent(msg) +
-      '?group=HearthStars&url=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
+      '?group=TeamSerraHQ&url=' + encodeURIComponent(REDIRECT) + '&_=' + Date.now() + Math.floor(Math.random() * 1000);
   }
   async function notifyParent(kid, job, serial, custom){
     if (!barkKey()) return 'off';
@@ -583,7 +583,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
   function kidStyle(k){ var c = k.color; return '--kl:' + c.l + ';--kdl:' + c.dl + ';--kld:' + c.d + ';--kdd:' + c.dd + ';--ksl:' + c.sl + ';--ksd:' + c.sd + ';--ktl:' + c.tl + ';--ktd:' + c.td + ';--kh1l:' + c.h1l + ';--kh2l:' + c.h2l + ';--kh1d:' + c.h1d + ';--kh2d:' + c.h2d; }
   function kidByName(n){ return (state.model ? state.model.kids : []).filter(function(k){ return k.name === n; })[0] || null; }
   function canCheckFor(kidName){ return state.role === 'kid' && state.me === kidName; }
-  function brandRow(right){ return '<div class="tr"><div class="brand">' + starSvg('#FFD36E', 14) + ' HEARTH STARS</div><div class="date">' + esc(right) + '</div></div>'; }
+  function brandRow(right){ return '<div class="tr"><div class="brand">' + starSvg('#FFD36E', 14) + ' TEAM SERRA HQ</div><div class="date">' + esc(right) + '</div></div>'; }
   function todayText(){ return dayLabel(todaySerial(), {weekday:'short', month:'short', day:'numeric'}); }
   function jobRow(m, k, j){
     var di = m.todayIdx, v = j.st[di] || '', lv = v.toLowerCase(), serial = m.weekStart + di, key = checkinKey(serial, k.name, j.job);
@@ -852,7 +852,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
       var q = await sendRequest(k.name, job);
       if (state.data){ state.data.requests = (state.data.requests || []).concat([q]); }
       delete sending.xask; rebuild();
-      var n = await notifyParent(k.name, job, todaySerial(), {title:'Chore Stars: extra job request', msg:k.name + ' wants to do an extra job: ' + job + '. Open the Review tab to approve.'});
+      var n = await notifyParent(k.name, job, todaySerial(), {title:'Team Serra HQ: extra job request', msg:k.name + ' wants to do an extra job: ' + job + '. Open the Review tab to approve.'});
       if (n === 'unconfirmed' && lastNotifyUrl) toast('✓ Asked! Mom or Dad should get a notification.', lastNotifyUrl, 'Didn’t buzz? Tap to resend');
       else toast(n === 'sent' ? '✓ Asked! Mom or Dad just got a notification.' : '✓ Asked! Mom or Dad will see it in the app.');
       setTimeout(function(){ refresh(true); }, 2000);
@@ -1061,7 +1061,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     return {role:'none', me:null};
   }
   function showSignIn(msg){
-    $('view').innerHTML = '<div class="gate"><h2>Chore Stars</h2><p>' + esc(msg) + '</p><button type="button" id="signInBtn">Sign in with Microsoft</button></div>';
+    $('view').innerHTML = '<div class="gate"><h2>Team Serra HQ</h2><p>' + esc(msg) + '</p><button type="button" id="signInBtn">Sign in with Microsoft</button></div>';
     $('nav').hidden = true; $('refreshBtn').hidden = true; $('signOutBtn').hidden = true;
     $('signInBtn').addEventListener('click', function(){ sessionStorage.removeItem('hs.silentFailed'); signIn(false); });
   }
@@ -1091,7 +1091,7 @@ thead th{color:var(--muted);font-size:11.5px}tfoot td{font-weight:900;border-bot
     $('toastLink').addEventListener('click', function(){ setTimeout(function(){ $('toast').hidden = true; }, 400); });
     if (!CONFIG){ $('view').innerHTML = '<div class="gate"><h2>Setup needed</h2><p>The settings file (config.js) is missing or has a typo. Check it in GitHub; look for a missing comma or quote.</p></div>'; setStatus('Settings not found.'); return; }
     if (/PASTE-/.test(CONFIG.CLIENT_ID + CONFIG.SHARE_URL)){ $('view').innerHTML = '<div class="gate"><h2>Setup needed</h2><p>Add the app ID and the workbook share link in config.js.</p></div>'; setStatus('Not configured yet.'); return; }
-    if (!window.DecompressionStream || !window.crypto || !crypto.subtle){ $('view').innerHTML = '<div class="gate"><h2>Please update your browser</h2><p>This browser is too old to show Hearth Stars.</p></div>'; setStatus(''); return; }
+    if (!window.DecompressionStream || !window.crypto || !crypto.subtle){ $('view').innerHTML = '<div class="gate"><h2>Please update your browser</h2><p>This browser is too old to show Team Serra HQ.</p></div>'; setStatus(''); return; }
     try { await handleRedirect(); } catch (e){ setStatus(e.message); }
     await refresh(false);
     setInterval(function(){ if (document.visibilityState === 'visible') refresh(true); }, POLL_SECONDS * 1000);
