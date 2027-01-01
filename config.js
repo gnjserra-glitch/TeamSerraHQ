@@ -11,5 +11,5 @@ window.HEARTH_CONFIG = {
     'serrawg@icloud.com': 'ALL',
     'jessicapserra@gmail.com': 'ALL'
   },
-  BARK_KEY: 'P5TWTiaTo7TH4VhZjHG6a9'
+  BARK_KEY: ['P5TWTiaTo7TH4VhZjHG6a9', 'kWMufdGMC6gVRGkYENkyJd']
 };
